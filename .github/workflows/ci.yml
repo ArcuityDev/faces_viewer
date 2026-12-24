@@ -1,0 +1,41 @@
+# Builds the app on every pull request and on main.
+#
+# Dependency pull requests merged here without any check, and two of them left `npm ci` failing
+# on main (vite 8 with a React plugin that stops at vite 7, and react-pdf 11, which needs React 19).
+# This job installs from the lockfiles exactly as committed and builds, so that cannot happen
+# unseen again. Lint and type-check are not run yet: both report existing errors in src/.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Install from the root lockfile
+        run: npm ci --ignore-scripts
+      - name: Build
+        run: npm run build
+      # document-processing-fork holds a manifest and lockfile only (no source), so it is
+      # installed to prove the lockfile resolves, not built.
+      - name: Install from the document-processing-fork lockfile
+        working-directory: document-processing-fork
+        run: npm ci --ignore-scripts
